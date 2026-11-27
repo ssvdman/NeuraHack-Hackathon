@@ -1,7 +1,10 @@
 # NeuraHack 2026 — NLP Message Classification
 
 **Team:** LarpTheory  
-**Competition:** [NeuraHack 2026 Preliminary NLP Challenge](https://www.kaggle.com/competitions/nsucec-neurahack-2026-preliminary)
+**Competition:** [NeuraHack 2026 Preliminary NLP Challenge](https://www.kaggle.com/competitions/nsucec-neurahack-2026-preliminary/)
+
+*Note: Kaggle access may be restricted to registered participants.*
+
 
 ## Overview
 
