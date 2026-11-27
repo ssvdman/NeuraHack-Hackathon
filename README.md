@@ -74,6 +74,16 @@ The existing competition README states licence information for some resources an
 - The notebook’s grouped cross-validation results are used during selection and should not be presented as independent test performance.
 - Exact environment versions, the downloaded LaBSE revision, and a clean-run runtime are not established by the reviewed repository files.
 
+## AI-Assisted Development
+
+AI-assisted development tools were used during the project to support code generation, debugging, technical exploration, and documentation.
+
+- **OpenCode:** AI coding agent used during development.
+- **OmniRoute:** Model routing infrastructure.
+- **Big Pickle:** AI model used to assist with development tasks.
+
+The team reviewed and tested the resulting implementation.
+
 ## Publication and data note
 
 Do not publish competition input files, test messages, generated predictions, credentials, or environment-file contents. Review the notebook and synthetic training examples for team approval and competition-rule compliance before making or continuing a public release.
