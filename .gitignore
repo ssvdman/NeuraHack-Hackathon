@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Competition input files
+sample.csv
+sample_submission.csv
+test.csv
+
+# Generated predictions
+submission*.csv
+
+# Generated artifacts
+/outputs/
+/checkpoints/
+
+# Local caches
+/.cache/
+/.huggingface/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
