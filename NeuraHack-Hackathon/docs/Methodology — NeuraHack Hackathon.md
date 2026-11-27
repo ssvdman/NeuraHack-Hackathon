@@ -1,175 +1,50 @@
-Methodology — NeuraHack 2026
+# Methodology — competition ZIP
 
-1. Project Overview
+This is a repository-side methodology for [`../notebook.ipynb`](../notebook.ipynb) as packaged in the four-file competition ZIP. The ZIP itself contains `.env`, `notebook.ipynb`, `README.md` and `submission.csv`; it does not include this methodology document. Root repository documentation is authoritative.
 
-This project was developed by Team LarpTheory for the NeuraHack 2026 Preliminary NLP Challenge.
+Results reported by the team from Kaggle; no leaderboard artifact is included in this repository. Team-reported values: public 0.75297, private 0.75267, final rank 179. These values are not independently verified by repository or ZIP files.
 
-The objective was to develop a Natural Language Processing (NLP) system capable of analyzing Bangladeshi SMS and chat messages and classifying them according to their message categories, associated scam techniques, and recommended actions.
+## 1. Task
 
-The system also generates a confidence score for each prediction.
+The pipeline predicts a six-class message label, T1–T6 technique flags or `NONE`, a six-class action and calibrated label confidence for each Bangladeshi SMS or chat message.
 
-2. Problem Statement
+## 2. Data and approval
 
-Messages exchanged through SMS and digital communication platforms can contain different types of content, including legitimate notifications, misleading offers, impersonation attempts, and fraudulent requests.
+The notebook uses 86 real labelled rows from `sample.csv` and 151 AI-assisted synthetic training examples, generated with the team's approval of the generation and inclusion process: 107 original `w-*` rows plus 44 later `x-*` boundary-case rows. The 22 rewritten Bangla rows are included within the 151; their text was rewritten with the same label, techniques, action and group.
 
-The challenge involved developing a machine learning pipeline that could identify relevant patterns in message text and produce structured predictions.
+Synthetic text was drafted with AI assistance. The team approved the generation and inclusion process before use, at process level rather than row by row. Synthetic rows are training-only, never validation or calibration. No test labels or pseudo-labels were used.
 
-The prediction task involved three main components:
+Historical `107`-row wording and approval comments remain in notebook code comments in cells 5, 7 and 9: cell 5 retains an earlier "team to re-approve" comment, while cells 7 and 9 still reference `107`. Executable Step 2 defines 151 synthetic rows (107 `w-*` plus 44 `x-*`), and the team's process-level approval supersedes those historical comments. The notebook was not edited.
 
-Label classification: Assigning a message to one of the six available categories.
+Test text was programmatically read only for authorized final embedding and prediction. It was not used for training, pseudo-labelling, validation, model selection, threshold selection or calibration, and it was not printed, sampled or manually inspected.
 
-Technique classification: Identifying applicable scam techniques (T1–T6).
+## 3. Text and model
 
-Action classification: Predicting the recommended action category.
+Frozen `sentence-transformers/LaBSE` provides normalized CLS embeddings with `max_length=256`. TF-IDF uses word 1–2 grams and `char_wb` 3–5 grams after Unicode NFKC, zero-width/look-alike removal, lowercasing and repeated-letter collapse.
 
-3. Development Approach
+Balanced logistic regression is used for label, action and each of six technique flags. Grouped CV uses TF-IDF cosine threshold 0.85 and `StratifiedGroupKFold` with three splits and seeds 42/43/44. The Stage 6 block selects `C` over `1, 3, 10, 30, 100, 300`, feature source and label/action blend weights; technique threshold remains 0.5 and techniques are cleared when label is 0.
 
-Our development process involved experimentation and iterative improvements.
+Final heads use all 86 real plus 151 synthetic rows. The one-parameter temperature scale is fitted using augmented out-of-fold predictions for the 86 real validation rows, while synthetic rows may appear only in the corresponding training folds. It is not calibrated on synthetic validation rows. These are model-selection estimates, not independent test performance.
 
-The main stages included:
+## 4. Inference
 
-Exploring the provided training data and understanding the classification task.
+Inference runs in 20,000-row chunks with float16 checkpoints. Checks A–O validate schema, row count, IDs, domains, technique format, confidence, nulls and exact order.
 
-Preparing and processing text data.
+Step 1 executable code sets `SMOKE_N=None`, so the packaged notebook performs the full 500,000-row run. Full inference requires CUDA; CPU full inference is refused. The declaration markdown's `SMOKE_N=2000` and Step 1–Step 6 wording is stale; executable code is authoritative.
 
-Experimenting with different NLP feature extraction and representation approaches.
+Cells 14–15 are Kaggle-only post-run inspection cells. They read hardcoded Kaggle paths, print summaries, a prediction preview and ID checks; they require a completed full run and do not change predictions.
 
-Training classification models.
+## 5. AI-assisted development
 
-Evaluating model performance using validation techniques.
+- **OpenCode** — primary coding agent for inspection, planning, implementation, notebook development, testing and packaging.
+- **ChatGPT** — independent explanation, review, risk identification and prompt preparation.
+- **OmniRoute** and **Big Pickle** — earlier mock/development workflow tooling, not necessarily in the final pipeline.
+- **Team** — approval authority for project decisions and the AI-assisted synthetic-data generation process.
 
-Improving the training pipeline through controlled experiments.
+The final inference pipeline makes no hosted LLM/API calls and requires no API keys.
 
-Generating predictions in the required competition submission format.
+## 6. Reproducibility and limitations
 
-4. Text Processing
+The notebook has no saved outputs. Exact environment versions, LaBSE revision, total runtime and selected tuning values (`C_LABEL_E`, `C_LABEL_T`, `W_LABEL`, `C_ACTION_E`, `C_ACTION_T`, `W_ACTION`, `TECH_CFG`, final `TEMPERATURE`) are unrecorded. Declared licences include Apache-2.0 for LaBSE and Hugging Face components and BSD-style licences for core numerical/scientific packages; exact clean-run versions were not recorded.
 
-Text preprocessing was used to improve consistency and prepare messages for model input.
-
-Depending on the final implementation, preprocessing included Unicode normalization and handling of unusual or inconsistent text characters.
-
-The system was designed to work with the multilingual characteristics of Bangladeshi messages, including Bangla, English, and Banglish.
-
-5. Feature Representation and Model Development
-
-The development process explored different ways of representing text numerically so that machine learning models could learn useful patterns.
-
-These experiments included:
-
-Traditional text-based feature extraction.
-
-Transformer-based text representations.
-
-Comparison of different classification approaches.
-
-Separate prediction tasks for message labels, techniques, and actions.
-
-The final model configuration and preprocessing details are documented in the accompanying notebook.
-
-6. Training Data and Augmentation
-
-The provided labelled training data was used as the primary source for model development.
-
-Additional synthetic training examples were explored as part of the experimentation process.
-
-Synthetic examples were intended to improve coverage of different message patterns and classification categories.
-
-All synthetic examples were treated as training data, not as independent validation data.
-
-No test-set labels or pseudo-labels were used for training.
-
-7. Validation and Evaluation
-
-Validation was used to compare model configurations and assess their performance.
-
-The development process considered:
-
-Classification performance across different categories.
-
-Performance consistency across validation splits.
-
-Potential overlap between training and validation examples.
-
-The effects of synthetic training examples.
-
-Prediction consistency across the different classification tasks.
-
-Validation results should be interpreted cautiously because the labelled dataset was limited.
-
-8. Competition Inference
-
-The final pipeline was designed to process the competition test data and generate predictions in the required CSV format.
-
-The submission included:
-
-id
-
-label
-
-techniques
-
-action
-
-confidence
-
-The inference pipeline incorporated output validation to check the required columns, prediction ranges, missing values, and ID consistency.
-
-Test data was used for authorized final inference, not for model fitting, pseudo-labelling, or validation-based model selection.
-
-9. Tools and Technologies
-
-The project used a combination of:
-
-Python
-
-Kaggle Notebooks
-
-Pandas and NumPy
-
-Scikit-learn
-
-NLP and transformer-related libraries
-
-AI-assisted development tools
-
-Exact library versions and model identifiers should be taken from the final execution environment and notebook.
-
-10. Limitations
-
-Some limitations of this project include:
-
-A relatively small labelled training dataset.
-
-Limited examples for certain classification categories.
-
-The possibility of overfitting during model selection.
-
-Synthetic training examples may not fully represent real-world message diversity.
-
-Validation performance may not perfectly reflect performance on unseen messages.
-
-11. Learning Outcomes
-
-NeuraHack 2026 provided our team with practical experience in:
-
-Understanding NLP classification problems.
-
-Building and debugging machine learning pipelines.
-
-Experimenting with different text representation techniques.
-
-Evaluating models and interpreting validation results.
-
-Working with Kaggle competition environments.
-
-Maintaining reproducibility and data integrity.
-
-Collaborating under time constraints.
-
-12. Team
-
-Team: LarpTheory
-Event: NeuraHack 2026
-Project: NLP-based message classification system
-
-This document describes the development methodology. For the exact final model configuration, preprocessing implementation, training parameters, and reproducibility instructions, refer to the accompanying final notebook.
+Limitations: 86 real labelled rows, rare action classes, optimistic selection estimates and synthetic rows written after error analysis. No competition input files, test text, generated predictions or credentials are published in this repository documentation.

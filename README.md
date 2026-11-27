@@ -1,11 +1,17 @@
-# NeuraHack 2026 – NLP Message Classification
+# NeuraHack 2026 — NLP Message Classification
 
 **Team:** LarpTheory  
 **Competition:** [NeuraHack 2026 Preliminary NLP Challenge](https://www.kaggle.com/competitions/nsucec-neurahack-2026-preliminary/)
 
-This project classifies Bangladeshi SMS and chat messages. The final notebook predicts a message category, applicable scam-technique flags, a recommended action category, and a confidence score.
+## Overview
+
+This repository documents Team LarpTheory's submission to the NeuraHack 2026 Preliminary NLP Challenge. The task classifies Bangladeshi SMS and chat messages into one of six labels, predicts applicable scam-technique flags (T1–T6) and a recommended action, and returns a calibrated confidence for the predicted label.
+
+The final competition notebook is [`NeuraHack-Hackathon/notebook.ipynb`](NeuraHack-Hackathon/notebook.ipynb). Full implementation notes are in [`docs/methodology.md`](docs/methodology.md).
 
 ## Competition results
+
+Results reported by the team from Kaggle; no leaderboard artifact is included in this repository.
 
 | Metric | Result |
 |---|---:|
@@ -13,77 +19,66 @@ This project classifies Bangladeshi SMS and chat messages. The final notebook pr
 | Private leaderboard score | 0.75267 |
 | Final leaderboard rank | 179 |
 
-View the [Kaggle competition](https://www.kaggle.com/competitions/nsucec-neurahack-2026-preliminary/) and [Kaggle submissions](https://www.kaggle.com/competitions/nsucec-neurahack-2026-preliminary/submissions).
+## Approach
 
-## Project files
+- Frozen `sentence-transformers/LaBSE` CLS embeddings (normalized, `max_length=256`) are combined with word 1–2 gram and `char_wb` 3–5 gram TF-IDF features.
+- Balanced logistic-regression heads predict the label, action and each of the six technique flags. Grouped out-of-fold cross-validation selects `C`, feature source and, for label and action, the embedding/TF-IDF blend; the technique threshold is fixed at 0.5 and techniques are cleared when the predicted label is class 0.
+- Label confidence uses one-parameter temperature scaling on out-of-fold predictions for the 86 real validation rows; synthetic rows may appear only in the corresponding training folds.
+- Cross-validation values were used for model selection and are not an independent test estimate.
 
-| Path | Description |
+## Training data and disclosures
+
+- 86 real labelled rows come from the competition's `sample.csv`.
+- 151 AI-assisted synthetic training examples, generated with the team's approval of the generation and inclusion process: 107 original `w-*` rows plus 44 later `x-*` boundary-case rows. The 22 rewritten Bangla rows are included within the 151.
+- Synthetic rows are used for training only, never for validation or calibration. No test labels or pseudo-labels were used.
+- The team approved the AI-assisted generation and inclusion process at the process level, not row by row.
+- Historical `107`-row wording and approval comments remain in notebook code comments in cells 5, 7 and 9: cell 5 retains an earlier "team to re-approve" comment, while cells 7 and 9 still reference `107`. Executable Step 2 defines 151 synthetic rows (107 `w-*` plus 44 `x-*`), and the team's process-level approval supersedes those historical comments. The notebook was not edited.
+
+Test text was programmatically read only for authorized final embedding and prediction. It was not used for training, pseudo-labelling, validation, model selection, threshold selection or calibration, and it was not printed, sampled or manually inspected.
+
+## Running the final notebook
+
+The notebook is designed for Kaggle and expects the competition files as Kaggle input. Do not add competition data to this repository.
+
+1. Attach `sample.csv`, `sample_submission.csv` and `test.csv` as competition input under `/kaggle/input`.
+2. Enable a GPU. Internet access may be needed only if LaBSE is not already in the Hugging Face cache. No install cell is needed.
+3. Step 1 executable code sets `os.environ["SMOKE_N"] = "None"`, so the notebook performs the full 500,000-row run. The full run requires CUDA and refuses CPU inference. The declaration markdown still contains older `SMOKE_N=2000` and Step 1–Step 6 wording; executable code is authoritative.
+4. Checks A–O validate schema, row count, IDs, domains, technique format, confidence range, nulls and exact ID order. The full run writes `/kaggle/working/submission_v2.csv` and protects Submission #1 from overwrite.
+5. Cells 14–15 are Kaggle-only post-run inspection cells. They read the generated file and the competition `sample_submission.csv`, print summaries and check ID consistency. They require a completed full run at those exact paths and do not change prediction logic.
+
+## Repository structure
+
+The public tree contains exactly these six files:
+
+| Path | Purpose |
 |---|---|
-| [`NeuraHack-Hackathon/notebook.ipynb`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/NeuraHack-Hackathon/notebook.ipynb) | Final competition notebook, including training, validation, inference, and output checks. |
-| [`docs/methodology.md`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/docs/methodology.md) | Detailed explanation of the implemented ML methodology. |
-| [`NeuraHack-Hackathon/README.md`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/NeuraHack-Hackathon/README.md) | Existing competition README, preserved as-is. |
-| [`NeuraHack-Hackathon/docs/Methodology — NeuraHack Hackathon.md`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/NeuraHack-Hackathon/docs/Methodology%20%E2%80%94%20NeuraHack%20Hackathon.md) | Existing competition methodology document, preserved as-is. |
+| `.gitignore` | Excludes environment files, competition inputs, generated predictions, checkpoints and caches. |
+| `README.md` | This authoritative root README. |
+| `docs/methodology.md` | Authoritative implementation methodology. |
+| `NeuraHack-Hackathon/README.md` | Repository-side description of the competition ZIP; not byte-identical to the ZIP's own `README.md`. |
+| `NeuraHack-Hackathon/docs/Methodology — NeuraHack Hackathon.md` | Repository-side methodology for the ZIP notebook. |
+| `NeuraHack-Hackathon/notebook.ipynb` | Final competition notebook. |
 
-## Problem
+## Competition ZIP vs repository
 
-The competition task is to classify Bangladeshi SMS and chat messages. The notebook handles three prediction components: one of six message labels, technique flags T1–T6, and an action category. It also produces a confidence value for the predicted message label.
+The four-file ZIP is a separate competition artifact and is not included in this repository. It contains `.env`, `notebook.ipynb`, `README.md` and `submission.csv`.
 
-## Method at a glance
+The notebook writes `/kaggle/working/submission_v2.csv`. The ZIP contains a separate `submission.csv` upload file. The repository does not include the Kaggle output artifact, so byte-level lineage between these files cannot be verified from the available files.
 
-The final notebook combines frozen LaBSE sentence embeddings with word- and character-level TF-IDF features. It trains logistic-regression classifiers for the message label, action, and individual technique flags. Settings are selected using grouped cross-validation on the labelled rows. The notebook also applies temperature scaling to the label probabilities and processes inference in chunks.
+## AI-assisted development
 
-See [`docs/methodology.md`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/docs/methodology.md) for implementation details and limitations.
+- **OpenCode** — primary coding agent for inspection, planning, implementation, notebook development, testing and packaging.
+- **ChatGPT** — independent explanation, review, risk identification and prompt preparation.
+- **OmniRoute** — model-routing infrastructure used in the earlier mock/development workflow, not necessarily in the final pipeline.
+- **Big Pickle** — AI model used in the earlier mock/development workflow, not necessarily in the final pipeline.
+- **Team** — approval authority for project decisions and for the AI-assisted synthetic-data generation process. The team reviewed and tested the implementation.
 
-## Technologies
+AI assistants were development aids, not autonomous decision-makers. The final inference pipeline makes no hosted LLM/API calls and requires no API keys.
 
-The notebook names Python, NumPy, pandas, SciPy, scikit-learn, PyTorch, sentence-transformers, Transformers, Hugging Face Hub, tokenizers, and safetensors. It uses the pretrained `sentence-transformers/LaBSE` model.
+## Limitations and reproducibility
 
-The repository does not include a dependency lockfile or verified package-version list. The notebook metadata reports Python 3.13.16, but that does not establish the version used for a clean competition run.
-
-## Run the notebook
-
-The notebook was designed for Kaggle and expects competition input files that are not included in this repository.
-
-1. Make sure you are permitted to access the competition data, and accept any applicable competition rules.
-2. Open [`NeuraHack-Hackathon/notebook.ipynb`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/NeuraHack-Hackathon/notebook.ipynb) in a Kaggle Notebook and attach the competition input files there. Do not add private competition data to this repository.
-3. The notebook loads LaBSE from Hugging Face. Kaggle internet access may be needed if the model is not already available in the environment.
-4. Run the notebook cells in order. The notebook’s declaration says `SMOKE_N=2000` is the default smoke-run setting; it does not perform the full submission run.
-5. The notebook documents `SMOKE_N=None` as the full-run setting. Only use it if the team is authorized to run full competition inference. Review the notebook’s output checks before relying on any generated file.
-
-Running the notebook may create temporary checkpoints and a prediction CSV in the Kaggle environment. Keep competition inputs, checkpoints, and generated predictions out of this public repository.
-
-## Validation
-
-- Near-duplicates are grouped using TF-IDF cosine similarity with a threshold of 0.85.
-- The notebook uses `StratifiedGroupKFold` with three splits and seeds 42, 43, and 44.
-- Synthetic rows that are too similar to a fold’s validation rows are excluded from that fold’s training.
-- The notebook’s cross-validation results are used during model selection and should not be presented as an independent test estimate.
-
-## Seeds
-
-`SEED = 42`, logistic-regression `random_state = 42`, and grouped split seeds 42, 43, and 44.
-
-## Licence review
-
-The existing competition README states licence information for some resources and dependencies. Those claims should be reviewed against the exact installed package versions and official licence metadata before publication. No licence claim in this README is presented as independently verified for a particular clean Kaggle environment.
-
-## Limitations
-
-- The notebook uses 86 labelled competition rows, so validation estimates may be unstable.
-- Synthetic examples are used for training. Some were written after reviewing errors on the labelled sample, which can make model-selection results optimistic.
-- The notebook’s grouped cross-validation results are used during selection and should not be presented as independent test performance.
-- Exact environment versions, the downloaded LaBSE revision, and a clean-run runtime are not established by the reviewed repository files.
-
-## AI-Assisted Development
-
-AI-assisted development tools were used during the project to support code generation, debugging, technical exploration, and documentation.
-
-- **OpenCode:** AI coding agent used during development.
-- **OmniRoute:** Model routing infrastructure.
-- **Big Pickle:** AI model used to assist with development tasks.
-
-The team reviewed and tested the resulting implementation.
-
-## Publication and data note
-
-Do not publish competition input files, test messages, generated predictions, credentials, or environment-file contents. Review the notebook and synthetic training examples for team approval and competition-rule compliance before making or continuing a public release.
+- Only 86 real labelled rows are available; some action classes are rare.
+- Several synthetic rows were written after reviewing errors on the real sample, so model-selection estimates are optimistic.
+- Exact package versions, the LaBSE revision, total runtime and selected tuning values are unrecorded. Notebook metadata reports Python 3.13.16, but that does not establish the clean Kaggle-run version.
+- The notebook declares Apache-2.0 and BSD-style licences for relevant resources. These are declared licences, not independently verified clean-run versions.
+- Do not publish competition inputs, test messages, generated predictions, credentials or environment-file contents.

@@ -1,68 +1,60 @@
-# ScamShield BD: final inference notebook
+# ScamShield BD — competition ZIP
 
-Classifies Bangladeshi SMS and chat messages into six message types, predicts the scam techniques used (T1–T6) and the recommended action, and reports a confidence for each message.
+This is the repository-side description of the four-file competition ZIP, not the `README.md` stored inside the ZIP. The ZIP contains its own separate `README.md`, and the two are not byte-identical. For authoritative repository documentation, see the root `README.md`.
 
-## Files
+Results reported by the team from Kaggle; no leaderboard artifact is included in this repository. Team-reported values: public score 0.75297, private score 0.75267, final rank 179. These values are not independently verified by files in the ZIP or repository.
+
+## ZIP files
 
 | File | Purpose |
 |---|---|
-| `notebook_fixed.ipynb` | The full pipeline: config, training data, tuning, final heads, inference, output checks |
-| `submission_v2.csv` | Written to `/kaggle/working/` by the notebook (columns: `id, label, techniques, action, confidence`) |
-| `README.md` | This file |
+| `notebook.ipynb` | Full pipeline: configuration, training data, tuning, final heads, inference and output checks. |
+| `README.md` | Separate README artifact packaged in the ZIP; not byte-identical to this repository-side description. |
+| `submission.csv` | Separate packaged 500,000-row upload file with columns `id,label,techniques,action,confidence`. |
+| `.env` | Empty; no API keys or hosted LLM/API are required. |
 
-## How to run (Kaggle)
+The notebook writes `/kaggle/working/submission_v2.csv`. The ZIP contains a separate `submission.csv` upload file. The repository does not include the Kaggle output artifact, so byte-level lineage between these files cannot be verified from the available files.
 
-1. Add the competition data (`sample.csv`, `sample_submission.csv`, `test.csv`) as input. The notebook finds it under `/kaggle/input` automatically.
-2. Turn on a GPU and internet (internet is needed once to download LaBSE from the Hugging Face Hub).
-3. Run all cells in order. No installs are needed.
-4. `SMOKE_N` is set to `None` in Step 1, so the notebook does the full 500,000-row run. Expect roughly 9 to 10 minutes on a GPU.
-5. The notebook checks the output (checks A–O, including exact ID order) and writes `submission_v2.csv`.
+## How to run on Kaggle
+
+1. Attach `sample.csv`, `sample_submission.csv` and `test.csv` as competition input. The notebook locates them under `/kaggle/input`.
+2. Enable a GPU. Internet access may be needed only if LaBSE is not already available in the Hugging Face cache. No install cell is needed.
+3. Step 1 executable code sets `os.environ["SMOKE_N"] = "None"`, so the notebook performs the full 500,000-row run. The full run requires CUDA; CPU full inference is refused. The declaration markdown's older `SMOKE_N=2000` and Step 1–Step 6 wording is stale; executable code is authoritative.
+4. Checks A–O validate the output and the full run writes `/kaggle/working/submission_v2.csv`, protecting Submission #1 from overwrite.
+5. Cells 14–15 are Kaggle-only post-run inspection cells. They read `/kaggle/working/submission_v2.csv` and `/kaggle/input/competitions/nsucec-neurahack-2026-preliminary/sample_submission.csv`, print summaries, a prediction preview and ID checks. They require a completed full run, do not work in smoke mode or outside Kaggle, and do not change prediction logic.
 
 ## Method
 
-- **Embeddings:** frozen `sentence-transformers/LaBSE` (CLS pooling, normalized, max length 256, FP16 on GPU). No fine-tuning.
-- **Text features:** word (1–2 grams) plus character (3–5 grams) TF-IDF, after a normalization step (Unicode NFKC, zero-width and look-alike character removal, repeated-letter collapse).
-- **Heads:** logistic regression for label, action and each of the six technique flags.
-  - For each head, the regularization strength `C` (grid 1 to 300), the feature set (LaBSE or TF-IDF) and, for label and action, the LaBSE/TF-IDF blend weight are chosen by grouped cross-validation (the Stage 6 block in Step 2).
-  - Technique threshold is fixed at 0.5. Techniques are cleared when the predicted label is 0.
-- **Confidence:** the top label probability after one-parameter temperature scaling, fitted on out-of-fold label probabilities from the 86 real rows only.
-- **Chunking:** inference runs in 20,000-row chunks with float16 embedding checkpoints, so an interrupted run can resume.
+- Frozen `sentence-transformers/LaBSE` CLS embeddings, normalized, `max_length=256`, FP16 on GPU.
+- Word 1–2 gram and `char_wb` 3–5 gram TF-IDF, after Unicode NFKC, zero-width/look-alike removal, lowercasing and repeated-letter collapse.
+- Logistic-regression heads for label, action and six technique flags. Stage 6 grouped CV selects `C`, feature source and label/action blend weights. Technique threshold is 0.5 and techniques are cleared when label is 0.
+- Confidence is the top label probability after one-parameter temperature scaling on augmented out-of-fold predictions for the 86 real validation rows; synthetic rows may appear only in the corresponding training folds.
+- Inference uses 20,000-row chunks with float16 embedding checkpoints for resume.
+- Grouped-CV values were used for model selection and are not independent test estimates.
 
-## Training data
+## Training data and disclosures
 
-- 86 real labelled rows from `sample.csv`.
-- 151 team-written synthetic rows (AI-assisted drafting). They are used for training only, never for validation or calibration.
-  - 22 of the original rows had their Bangla text corrupted to `?`. It was rewritten in real Bangla with the same labels.
-  - 44 rows (ids starting `x-`) were added for legit, promo and scam boundary cases.
-  - **These 66 rows need team approval before submission.**
-- No external datasets, no hosted LLM or API, no noise augmentation, no pseudo-labeling. Test text is embedded and predicted only. It is never printed, inspected, or used for fitting, tuning or calibration.
+- 86 real labelled rows come from `sample.csv`.
+- 151 AI-assisted synthetic training examples, generated with the team's approval of the generation and inclusion process: 107 original `w-*` rows plus 44 later `x-*` boundary-case rows. The 22 rewritten Bangla rows are included within the 151.
+- Synthetic rows are used for training only, never for validation or calibration. No test labels or pseudo-labels were used.
+- The team approved the AI-assisted generation and inclusion process before use, at process level, not row by row.
+- Historical `107`-row wording and approval comments remain in notebook code comments in cells 5, 7 and 9: cell 5 retains an earlier "team to re-approve" comment, while cells 7 and 9 still reference `107`. Executable Step 2 defines 151 synthetic rows, and the team's process-level approval supersedes those historical comments. The notebook was not edited.
 
-## Validation
+Test text was programmatically read only for authorized final embedding and prediction. It was not used for training, pseudo-labelling, validation, model selection, threshold selection or calibration, and it was not printed, sampled or manually inspected.
 
-- Grouped CV: near-duplicates (TF-IDF cosine ≥ 0.85) are kept in the same fold, using `StratifiedGroupKFold` with 3 splits and seeds 42, 43 and 44.
-- Synthetic rows that are too similar to a fold's validation rows are excluded from that fold's training.
-- Scores printed by the notebook come from 86 rows and were also used to choose settings, so they are optimistic. They are not an independent test estimate.
+## Validation and seeds
 
-## Seeds
+Grouped CV uses TF-IDF cosine threshold 0.85 and `StratifiedGroupKFold` with three splits and seeds 42/43/44. Synthetic rows too similar to a fold's validation rows are excluded from that fold's training. `SEED=42`, logistic-regression `random_state=42`, technique threshold 0.5.
 
-`SEED = 42`, logistic regression `random_state = 42`, grouped split seeds 42/43/44.
+## AI attribution
 
-## Resources and licences
+- **OpenCode** — primary coding agent for inspection, planning, implementation, notebook development, testing and packaging.
+- **ChatGPT** — independent explanation, review, risk identification and prompt preparation.
+- **OmniRoute** and **Big Pickle** — earlier mock/development workflow tooling, not necessarily in the final pipeline.
+- **Team** — approval authority for project decisions and the AI-assisted synthetic-data generation process.
 
-| Resource | Licence |
-|---|---|
-| `sentence-transformers/LaBSE` (Hugging Face) | Apache-2.0 |
-| sentence-transformers, transformers, huggingface-hub, tokenizers, safetensors, PyTorch | Apache-2.0 (PyTorch also bundles third-party licences) |
-| NumPy, pandas, SciPy, scikit-learn | BSD-3-Clause |
+The final inference pipeline makes no hosted LLM/API calls and requires no API keys.
 
-## To fill in from your clean Kaggle run
+## Reproducibility and licences
 
-- Python, NumPy, pandas, SciPy, scikit-learn, PyTorch, transformers and sentence-transformers versions (printed in Step 1)
-- LaBSE revision (printed in Step 2)
-- Total runtime
-
-## Known limitations
-
-- Only 86 real labelled rows, so scores vary a lot between runs and splits.
-- The action label for some classes (for example class 5) is rare and easy to get wrong.
-- Several synthetic rows were written after reviewing errors on the real sample, so cross-validation on the real rows is optimistic.
+The notebook has no saved outputs. Exact environment versions, the LaBSE revision, total runtime and selected tuning values are unrecorded. Declared resources include LaBSE and Hugging Face/sentence-transformers components under Apache-2.0 and NumPy/pandas/SciPy/scikit-learn under BSD-style licences; exact clean-run versions were not recorded. Do not publish competition inputs, test text, predictions or credentials.

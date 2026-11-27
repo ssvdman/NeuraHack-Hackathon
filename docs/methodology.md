@@ -1,94 +1,60 @@
-# Methodology
+# Methodology — NeuraHack 2026
 
-This document describes the implementation in
-[`NeuraHack-Hackathon/notebook.ipynb`](https://github.com/ssvdman/NeuraHack-Hackathon/blob/main/NeuraHack-Hackathon/notebook.ipynb).
-It is based on the notebook code and its declarations; it is not a claim of
-independent reproduction or competition performance.
+This is the authoritative implementation methodology for [`NeuraHack-Hackathon/notebook.ipynb`](../NeuraHack-Hackathon/notebook.ipynb). It is based on the executable notebook code. Results reported by the team from Kaggle; no leaderboard artifact is included in this repository. Team-reported values: public 0.75297, private 0.75267, final rank 179. These values are not independently verified by repository files.
 
-## Task
+## 1. Task
 
-The notebook predicts three outputs for each message:
+The notebook predicts four values per message:
 
 - A message label from six classes.
-- Zero or more technique flags, T1–T6.
-- An action category.
+- Zero or more scam-technique flags, T1–T6, or `NONE`.
+- An action category from six classes.
+- Confidence as the maximum calibrated probability of the predicted label.
 
-It also reports confidence as the maximum calibrated probability for the
-predicted message label. The notebook’s output checks validate the prediction
-format and identifiers.
+## 2. Data used
 
-## Data used by the notebook
+The notebook uses 86 real labelled rows from the competition's `sample.csv` and 151 AI-assisted synthetic training examples, generated with the team's approval of the generation and inclusion process. The 151 rows consist of 107 original `w-*` rows plus 44 later `x-*` boundary-case rows. The 22 rewritten Bangla rows are included within the 151; their text was rewritten in real Bangla with the same label, techniques, action and group.
 
-The code expects 86 labelled rows from the competition’s `sample.csv` and
-defines 107 team-written synthetic training examples. The competition files
-are not included in this repository.
+The synthetic text was drafted with AI assistance. The team approved the AI-assisted generation and inclusion process before use, at process level rather than row by row. Synthetic rows are used for training only and never for validation or calibration. No test labels or pseudo-labels were used.
 
-Synthetic examples are used for training, not as validation or calibration
-examples. During cross-validation, the notebook excludes synthetic examples
-that meet its similarity threshold against a fold’s validation rows. For the
-final fitted heads, it uses all 86 labelled rows and all 107 synthetic rows.
+Historical `107`-row wording and approval comments remain in notebook code comments in cells 5, 7 and 9: cell 5 retains an earlier "team to re-approve" comment, while cells 7 and 9 still reference `107`. Executable Step 2 defines 151 synthetic rows (107 `w-*` plus 44 `x-*`), and the team's process-level approval supersedes those historical comments. The notebook was not edited.
 
-The notebook says test messages are used for inference only, not for fitting,
-tuning, or calibration. Do not publish competition inputs or prediction
-outputs with this documentation.
+Test text was programmatically read only for authorized final embedding and prediction. It was not used for training, pseudo-labelling, validation, model selection, threshold selection or calibration, and it was not printed, sampled or manually inspected.
 
-## Text representations and preprocessing
+## 3. Text representations
 
-The notebook uses two representations:
+Two representations are used:
 
-1. **Sentence embeddings:** frozen `sentence-transformers/LaBSE` embeddings,
-   with CLS pooling, normalized output, and a maximum sequence length of 256.
-   The notebook does not fine-tune LaBSE.
-2. **TF-IDF:** word n-grams of sizes 1–2 and character-within-word n-grams
-   of sizes 3–5.
+1. Frozen `sentence-transformers/LaBSE` embeddings with CLS pooling, normalized output and `max_length=256`. LaBSE is not fine-tuned.
+2. TF-IDF with word 1–2 grams and `char_wb` 3–5 grams, `sublinear_tf=True`, `min_df=2`, preceded by Unicode NFKC normalization, zero-width and look-alike character removal, lowercasing and repeated-letter collapse.
 
-The TF-IDF preprocessing applies Unicode NFKC normalization, removes selected
-zero-width and look-alike characters, lowercases text, and collapses runs of
-repeated characters.
+## 4. Classifiers and selection
 
-## Classifiers and selection
+The notebook uses balanced logistic regression for label, action and six separate binary technique classifiers. Grouped near-duplicate folds are built from TF-IDF cosine similarity at threshold 0.85 using `StratifiedGroupKFold` with three splits and seeds 42, 43 and 44. The stratification key combines label and action.
 
-The notebook uses logistic regression for the message-label and action
-classifiers, and separate binary logistic-regression classifiers for the six
-technique flags.
+The Stage 6 selection block tests `C = 1, 3, 10, 30, 100, 300`. It selects embedding or TF-IDF features per head, and selects label/action blend weights over `W_GRID = 0.0, 0.25, 0.5, 0.75, 1.0`. Technique threshold is fixed at 0.5, and techniques are cleared when the predicted label is class 0.
 
-It builds near-duplicate groups from TF-IDF cosine similarity, using a
-threshold of 0.85. It evaluates settings with `StratifiedGroupKFold`, using
-three splits and three seeds (42, 43, and 44). The stratification key combines
-the label and action.
+Final production heads are fitted on all 86 real rows plus all 151 synthetic rows. The one-parameter temperature scale is fitted using augmented out-of-fold predictions for the 86 real validation rows, while synthetic rows may appear only in the corresponding training folds. It is not calibrated on synthetic validation rows. All cross-validation values are model-selection estimates, not independent test performance.
 
-In the later selection block, the notebook tests regularization values
-`C = 1, 3, 10, 30, 100, 300`. It selects feature settings using grouped
-out-of-fold predictions. Label and action predictions can blend embedding
-and TF-IDF model probabilities; technique models select their feature
-representation separately. The technique decision threshold is 0.5, and
-technique flags are cleared when the predicted message label is class 0.
+## 5. Inference and checks
 
-The notebook fits a one-parameter temperature scale to out-of-fold label
-probabilities and uses it to calibrate label confidence. This calibration is
-based on the labelled development rows; it is not an independent test
-estimate.
+Inference runs in 20,000-row chunks with float16 embedding checkpoints and config/hash guards for resume. Checks A–O validate schema, row count, IDs, label/action domains, technique format, confidence range, nulls, reference counts/sets and exact ID order.
 
-## Inference and output checks
+Step 1 executable code sets `SMOKE_N=None`, so the packaged notebook performs the full 500,000-row run. The full run requires CUDA and refuses CPU inference. The declaration markdown's `SMOKE_N=2000` and Step 1–Step 6 wording is stale; executable code is authoritative.
 
-Inference is chunked, with embedding checkpoints intended to allow a run to
-resume after interruption. The notebook checks output structure, prediction
-domains, missing values, and identifier consistency/order before writing a
-full-run prediction file in its execution environment.
+Cells 14–15 are Kaggle-only post-run inspection cells. They read hardcoded `/kaggle/working/submission_v2.csv` and competition `sample_submission.csv` paths, print summaries, a prediction preview and ID checks. They require a completed full run and do not work in smoke mode or outside Kaggle.
 
-## Reproducibility and limitations
+## 6. Reproducibility record
 
-The notebook declares seeds of 42 for the general and logistic-regression
-settings, and grouped-split seeds 42, 43, and 44. Its declaration also
-identifies a default smoke-run setting of `SMOKE_N=2000`; the full-run setting
-is `SMOKE_N=None`.
+The notebook contains no saved outputs. Exact installed package versions, the exact LaBSE revision, total runtime and selected tuning values (`C_LABEL_E`, `C_LABEL_T`, `W_LABEL`, `C_ACTION_E`, `C_ACTION_T`, `W_ACTION`, `TECH_CFG`, final `TEMPERATURE`) are unrecorded. Notebook metadata reports Python 3.13.16, but that is not evidence of the clean Kaggle-run version. Declared licences include Apache-2.0 for LaBSE and Hugging Face components and BSD-style licences for core numerical/scientific packages; exact clean-run versions were not recorded.
 
-The repository does not establish exact package versions, the downloaded
-LaBSE revision, or a clean-run runtime. Record those only after verifying
-them in a clean run.
+The final inference pipeline makes no hosted LLM/API calls and requires no API keys.
 
-The labelled sample is small, and some synthetic examples were drafted after
-reviewing errors on the real sample. Consequently, cross-validation results
-used for model selection may be optimistic and should not be described as
-independent test performance. No numerical performance result is included
-here because none was verified from the reviewed files.
+## 7. AI-assisted development and limitations
+
+- **OpenCode** — primary coding agent for inspection, planning, implementation, notebook development, testing and packaging.
+- **ChatGPT** — independent explanation, review, risk identification and prompt preparation.
+- **OmniRoute** and **Big Pickle** — earlier mock/development workflow tooling, not necessarily the final pipeline.
+- **Team** — approval authority for project decisions and the AI-assisted synthetic-data generation process.
+
+Limitations: only 86 real labelled rows, rare action classes, optimistic model-selection estimates, synthetic rows drafted after error analysis, and unrecorded clean-run environment details. No competition input files, test text, generated predictions or credentials are published in this repository documentation.
